@@ -1,0 +1,11 @@
+{
+  "name": "tactics-board",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "戦術ボード（ラグビー／サッカー／野球／バスケットボール／バレーボール、Netlify Identity + Netlify Blobs）",
+  "dependencies": {
+    "@netlify/blobs": "^8.1.1",
+    "@netlify/identity": "latest"
+  }
+}
