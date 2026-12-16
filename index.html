@@ -308,6 +308,7 @@
     <h1 id="pageTitle">戦術ボード</h1>
     <div class="authbar" id="authBar">
       <span id="authStatus">未ログイン（クラウド保存にはログインが必要です）</span>
+      <button id="themeBtn" title="ライト/ダーク切替">🌓</button>
       <button id="loginBtn">ログイン / 新規登録</button>
       <button id="logoutBtn" style="display:none;">ログアウト</button>
     </div>
@@ -348,6 +349,7 @@
       <button id="loadBtn">この端末から読込</button>
       <button id="cloudSaveBtn" class="primary">☁️ クラウドに保存</button>
       <button id="cloudLoadBtn">☁️ クラウドから読込</button>
+      <button id="pngBtn">🖼 画像で保存</button>
     </div>
     <div class="controls-row" style="margin-top:10px;">
       <button id="addFormationBtn">＋ 今の配置をフォーメーションに追加</button>
@@ -364,6 +366,7 @@
       <button class="swatch c-red active" data-color="#c0392b" title="赤"></button>
       <button class="swatch c-blue" data-color="#1f5fa8" title="青"></button>
       <button class="swatch c-ink" data-color="#e7e3d6" title="白"></button>
+      <button id="dashToggleBtn">実線（ランコース）</button>
       <button id="undoArrowBtn">1つ戻す</button>
       <button id="clearArrowsBtn" class="danger">矢印を消す</button>
       <span class="small-label" style="margin-left:10px;">コマをタップで複数選択できます</span>
@@ -681,8 +684,12 @@
       h.line(500,100,500,800,{w:2,dash:"6,10",op:.55});
       h.line(700,100,700,800,{w:2,dash:"6,10",op:.55});
       h.line(100,150,1100,150,{w:1.5,dash:"5,9",op:.35});
-      h.line(100,650,1100,650,{w:1.5,dash:"5,9",op:.35});
-      h.line(100,250,1100,250,{w:1,dash:"3,8",op:.18});
+      h.line(100,750,1100,750,{w:1.5,dash:"5,9",op:.35});
+      h.line(100,250,1100,250,{w:1,dash:"3,8",op:.25});
+      h.line(100,650,1100,650,{w:1,dash:"3,8",op:.25});
+      // goal posts mark at the centre of each try line
+      h.line(100,425,100,475,{w:6,stroke:"#d9a441",op:1});
+      h.line(1100,425,1100,475,{w:6,stroke:"#d9a441",op:1});
     }
 
     SPORTS.rugby = {
@@ -1440,7 +1447,7 @@
     f.blue.forEach(function(p){ setPos("blue-"+p.num, p.x, p.y); });
     setPos("ball", f.ball.x, f.ball.y);
     currentFormationKey = "custom-"+f.id;
-    document.getElementById("infoBlurb").innerHTML = "<b>"+f.name+"（マイフォーメーション）</b>";
+    setInfoText(f.name+"（マイフォーメーション）", "");
     updateFormationButtons();
   }
 
@@ -1476,6 +1483,12 @@
   // ---------- arrows ----------
   var arrowLayer = document.getElementById("arrowLayer");
   var currentColor = "#c0392b";
+  var arrowDashed = false;
+  document.getElementById("dashToggleBtn").addEventListener("click", function(){
+    arrowDashed = !arrowDashed;
+    this.textContent = arrowDashed ? "破線（パス・キック）" : "実線（ランコース）";
+    this.classList.toggle("on", arrowDashed);
+  });
   document.querySelectorAll(".swatch").forEach(function(sw){
     sw.addEventListener("click", function(){
       document.querySelectorAll(".swatch").forEach(function(s){ s.classList.remove("active"); });
@@ -1497,6 +1510,7 @@
       l.setAttribute("stroke",a.color);
       l.setAttribute("stroke-width",7);
       l.setAttribute("stroke-linecap","round");
+      if(a.dashed) l.setAttribute("stroke-dasharray","18,12");
       l.setAttribute("marker-end","url(#head-"+colorKey(a.color)+")");
       arrowLayer.appendChild(l);
     });
@@ -1531,21 +1545,27 @@
       var y = (e.clientY-r.top)/r.height*900;
       tempLine.setAttribute("x2",x); tempLine.setAttribute("y2",y);
     }
+    function cleanup(){
+      arrowLayer.removeEventListener("pointermove", onMove);
+      arrowLayer.removeEventListener("pointerup", onUp);
+      arrowLayer.removeEventListener("pointercancel", onCancel);
+      if(tempLine){ tempLine.remove(); tempLine=null; }
+    }
+    function onCancel(){ cleanup(); }
     function onUp(e){
       var r = boardWrap.getBoundingClientRect();
       var x2 = (e.clientX-r.left)/r.width*1200;
       var y2 = (e.clientY-r.top)/r.height*900;
-      arrowLayer.removeEventListener("pointermove", onMove);
-      arrowLayer.removeEventListener("pointerup", onUp);
-      if(tempLine){ tempLine.remove(); tempLine=null; }
+      cleanup();
       var dist = Math.hypot(x2-startX, y2-(startY));
       if(dist > 8){
-        arrows.push({x1:startX,y1:startY,x2:x2,y2:y2,color:currentColor});
+        arrows.push({x1:startX,y1:startY,x2:x2,y2:y2,color:currentColor,dashed:arrowDashed});
         renderArrows();
       }
     }
     arrowLayer.addEventListener("pointermove", onMove);
     arrowLayer.addEventListener("pointerup", onUp);
+    arrowLayer.addEventListener("pointercancel", onCancel);
   });
 
   document.getElementById("undoArrowBtn").addEventListener("click", function(){
@@ -1555,8 +1575,16 @@
     arrows = []; renderArrows();
   });
 
+  function setInfoText(title, body){
+    var el = document.getElementById("infoBlurb");
+    el.textContent = "";
+    var b = document.createElement("b");
+    b.textContent = title;
+    el.appendChild(b);
+    el.appendChild(document.createTextNode(body || ""));
+  }
   function flashInfo(msg){
-    document.getElementById("infoBlurb").innerHTML = "<b>お知らせ：</b>"+msg;
+    setInfoText("お知らせ：", msg);
   }
 
   // ---------- per-sport data + persistence ----------
@@ -1747,8 +1775,70 @@
     if(user) loadCloud(true);
   };
 
+  // ---------- theme toggle ----------
+  document.getElementById("themeBtn").addEventListener("click", function(){
+    var root = document.documentElement;
+    var isLight = root.getAttribute("data-theme")==="light" ||
+      (!root.getAttribute("data-theme") && window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches);
+    var next = isLight ? "dark" : "light";
+    root.setAttribute("data-theme", next);
+    try{ localStorage.setItem("tactics-board-theme", next); }catch(e){}
+  });
+  try{
+    var savedTheme = localStorage.getItem("tactics-board-theme");
+    if(savedTheme) document.documentElement.setAttribute("data-theme", savedTheme);
+  }catch(e){}
+
+  // ---------- PNG export (field + arrows + tokens) ----------
+  function esc(s){ return String(s).replace(/[&<>"']/g,function(m){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m];}); }
+  document.getElementById("pngBtn").addEventListener("click", function(){
+    var parts = [];
+    parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900">');
+    parts.push('<rect width="1200" height="900" fill="'+esc(currentSport.bg)+'"/>');
+    parts.push(fieldSvg.innerHTML);
+    parts.push(arrowLayer.innerHTML);
+    Object.keys(tokenEls).forEach(function(k){
+      var el = tokenEls[k];
+      var x = parseFloat(el.style.left)/100*1200, y = parseFloat(el.style.top)/100*900;
+      if(isNaN(x)||isNaN(y)) return;
+      var fill = k==="ball" ? "#6b4225" : (k.indexOf("red-")===0 ? "#c0392b" : "#1f5fa8");
+      var rr = k==="ball" ? 13 : 20;
+      parts.push('<circle cx="'+x+'" cy="'+y+'" r="'+rr+'" fill="'+fill+'" stroke="#fff" stroke-width="2.5"/>');
+      if(k!=="ball") parts.push('<text x="'+x+'" y="'+(y+5)+'" text-anchor="middle" font-size="15" font-weight="700" fill="#fff" font-family="sans-serif">'+esc(el.textContent)+'</text>');
+    });
+    parts.push('</svg>');
+    var img = new Image();
+    img.onload = function(){
+      var c = document.createElement("canvas");
+      c.width = 1200; c.height = 900;
+      c.getContext("2d").drawImage(img,0,0);
+      c.toBlob(function(blob){
+        if(!blob){ flashInfo("画像の作成に失敗しました。"); return; }
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = currentSportId+"-board.png";
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+        flashInfo("現在の配置と矢印を画像として保存しました。");
+      }, "image/png");
+    };
+    img.onerror = function(){ flashInfo("画像の作成に失敗しました。"); };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(parts.join(""));
+  });
+
   // ---------- init ----------
-  switchSport("rugby");
+  // automatically restore the last device-local save (if any)
+  try{
+    var rawInit = localStorage.getItem(LS_KEY);
+    if(rawInit){
+      var initData = JSON.parse(rawInit);
+      if(initData && initData.sportsData && SPORTS[initData.currentSportId]){
+        sportsData = initData.sportsData;
+        switchSport(initData.currentSportId);
+      }
+    }
+  }catch(e){}
+  if(!currentSportId) switchSport("rugby");
 })();
 </script>
 

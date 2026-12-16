@@ -25,10 +25,7 @@ const EMPTY_STATE = { currentSportId: 'rugby', sportsData: {} };
 export default async (req, context) => {
   const user = await getUser();
   if (!user) {
-    return new Response(JSON.stringify({ error: 'ログインが必要です。' }), {
-      status: 401,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    return Response.json({ error: 'ログインが必要です。' }, { status: 401 });
   }
 
   const store = getStore('rugby-board-user-data');
@@ -45,7 +42,7 @@ export default async (req, context) => {
       try {
         body = await req.json();
       } catch (e) {
-        return new Response(JSON.stringify({ error: '不正なデータです。' }), { status: 400 });
+        return Response.json({ error: '不正なデータです。' }, { status: 400 });
       }
       const toStore = {
         currentSportId: typeof body.currentSportId === 'string' ? body.currentSportId : 'rugby',
@@ -57,7 +54,7 @@ export default async (req, context) => {
 
     return new Response('Method Not Allowed', { status: 405 });
   } catch (err) {
-    return new Response(JSON.stringify({ error: String((err && err.message) || err) }), { status: 500 });
+    return Response.json({ error: String((err && err.message) || err) }, { status: 500 });
   }
 };
 
